@@ -360,7 +360,7 @@ const FotoUploader: React.FC = () => {
             className="text-xl mb-2 font-medium"
             style={{ color: VIP_COLORS.rosaIntensa }}
           >
-            Ayúdanos a crear una galería única de nuestra quinceañera
+            Ayúdanos a crear una galería única
           </p>
 
           <p

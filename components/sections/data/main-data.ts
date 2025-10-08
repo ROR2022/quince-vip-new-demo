@@ -12,13 +12,11 @@ export const quinceMainData = {
       "/images/quince4.jpeg",
     ],
   },
-
   welcomeSection: {
     message:
       "Con mucha alegría y emoción, te invito a celebrar mis XV años. Será un día lleno de magia, amor y momentos inolvidables. ¡Espero contar con tu presencia para hacer de este día algo realmente especial!",
     backgroundImage: "/images/aurora_1.jpeg",
   },
-
   event: {
     celebrant: "Roxana Leonor",
     //Padres María de Jesús Gutiérrez y Andres Ramírez
@@ -290,13 +288,11 @@ export const quinceMainData = {
     message: "Para acceder fácilmente a la invitación en tu dispositivo móvil.",
     mainImage: "/images/qrcode-bg.jpg",
   },
-
   music: {
     src: "/music/quinceanera-song.mp3",
     title: "Canción de Quinceañera",
     artist: "Artista Invitado",
   },
-
   // 🎵 Configuración de audio
   audio: {
     src: "/audio/musica.mp3",
@@ -325,7 +321,6 @@ export const quinceMainData = {
       },
     },
   },
-  
   VIP_COLORS: {
     rosaAurora: '#E91E63',      // Rosa principal
     lavandaAurora: '#9C27B0',   // Púrpura principal
@@ -337,4 +332,15 @@ export const quinceMainData = {
     oroIntensio: '#F57C00',     // Naranja intenso
     rosaDelicada: '#F8BBD9'     // Rosa suave
   },
+  customInvitations:{
+    adminPassword: "admin1234",
+    invitationUrl: "https://quince-vip-new-demo.vercel.app/",
+    suggested_messages: [
+  "¡Querida amiga! Te invito a celebrar conmigo el día más mágico de mi vida. ¡Espero verte brillar junto a mí!",
+  "¡Familia querida! Este día especial no sería lo mismo sin ustedes. ¡Los espero con mucho amor!",
+  "¡Hola! Me encantaría que seas parte de mi celebración de XV años. ¡Será una noche inolvidable!",
+  "¡Queridos padrinos! Su presencia es fundamental en este momento tan especial. ¡Los espero con cariño!",
+  "¡Amigos del alma! Vengan a celebrar conmigo esta nueva etapa. ¡Será una fiesta increíble!",
+    ]
+  }
 };

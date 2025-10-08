@@ -37,6 +37,7 @@ export interface RelationOption {
 }
 
 export interface EventInfo {
+  partyTitle?: string;
   quinceaneraName: string;
   date: string;
   time: string;
@@ -113,3 +114,34 @@ export interface Html2CanvasOptions {
   windowWidth: number;
   windowHeight: number;
 }
+
+// ================================================================
+// NUEVOS TIPOS PARA URL PERSONALIZADA
+// ================================================================
+
+// Nuevos tipos para URL personalizada
+export interface PersonalizedUrlOptions {
+  baseUrl: string;
+  guestId?: string | null;
+}
+
+export interface GenerateMessageOptions {
+  guestId?: string | null;
+}
+
+// Tipo para función de construcción de URL
+export type BuildPersonalizedUrlFunction = (
+  baseUrl: string, 
+  guestId?: string | null
+) => string;
+
+// Actualizar tipo de función generateWhatsAppMessage
+export type GenerateWhatsAppMessageFunction = (
+  formData: FormData, 
+  guestId?: string | null
+) => string;
+
+// Tipo para función createOrUpdateGuestFromInvitation actualizada
+export type CreateOrUpdateGuestFunction = (
+  formData: FormData
+) => Promise<string | null>;

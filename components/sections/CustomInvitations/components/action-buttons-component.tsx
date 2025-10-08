@@ -48,8 +48,8 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
     console.log('📱 [WhatsApp-Only] Enviando solo WhatsApp, saltando BD...');
     
     try {
-      // Generar mensaje directamente
-      const message = generateWhatsAppMessage(formData);
+      // Generar mensaje directamente (sin guest ID)
+      const message = generateWhatsAppMessage(formData, null);
       const cleanNumber = formData.whatsappNumber.replace(/\D/g, "");
       const mexicanNumber = `521${cleanNumber}`;
       const whatsappURL = `https://wa.me/${mexicanNumber}?text=${encodeURIComponent(message)}`;

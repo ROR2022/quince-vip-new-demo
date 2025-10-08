@@ -3,24 +3,24 @@
 // ================================================================
 
 import { EventInfo, RelationOption } from '../types/invitation.types';
+import { quinceMainData } from '@/components/sections/data/main-data';
 
-export const ADMIN_PASSWORD = "aurora1234";
+
+const { hero, customInvitations, event } = quinceMainData;
+export const ADMIN_PASSWORD = customInvitations.adminPassword || "admin123";
 
 export const EVENT_INFO: EventInfo = {
-  quinceaneraName: "Zoe Merari",
-  date: "Sábado 18 de Octubre 2025",
-  time: "7:00 PM",
-  venue: "Capellania de Nuestra Señora de Guadalupe",
-  dressCode: "Formal - Azul solo la quinceañera -",
-  invitationUrl: "https://quince-vip-zoe-merari.vercel.app/"
+  partyTitle: hero.subtitle || "Quinceañera de Frida",
+  quinceaneraName: hero.name || "Aurora Valentina",
+  date: event.date.full || "Sábado 27 de Diciembre 2025",
+  time: event.ceremony.time || "7:00 PM",
+  venue: event.ceremony.venue || "Capellania de Nuestra Señora de Guadalupe",
+  dressCode: event.dressCode || "Formal - Azul solo la quinceañera -",
+  invitationUrl: customInvitations.invitationUrl || "https://quince-vip-new-demo.vercel.app/"
 } as const;
 
 export const SUGGESTED_MESSAGES = [
-  "¡Querida amiga! Te invito a celebrar conmigo el día más mágico de mi vida. ¡Espero verte brillar junto a mí!",
-  "¡Familia querida! Este día especial no sería lo mismo sin ustedes. ¡Los espero con mucho amor!",
-  "¡Hola! Me encantaría que seas parte de mi celebración de XV años. ¡Será una noche inolvidable!",
-  "¡Queridos padrinos! Su presencia es fundamental en este momento tan especial. ¡Los espero con cariño!",
-  "¡Amigos del alma! Vengan a celebrar conmigo esta nueva etapa. ¡Será una fiesta increíble!"
+  ...customInvitations.suggested_messages
 ] as const;
 
 export const RELATION_OPTIONS: RelationOption[] = [
@@ -65,7 +65,7 @@ export const DOWNLOAD_CONFIG = {
   QUALITY: 0.95,
   MIN_WIDTH: 600,
   MIN_HEIGHT: 800,
-  FILE_PREFIX: "invitacion_aurora_"
+  FILE_PREFIX: "invitacion_"
 } as const;
 
 export const CSS_CLASSES = {

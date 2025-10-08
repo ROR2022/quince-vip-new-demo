@@ -45,16 +45,19 @@ export const formatMexicanPhone = (value: string, previousValue?: string): strin
 /**
  * Genera el mensaje de WhatsApp personalizado
  * @param formData - Datos del formulario
+ * @param guestId - ID del guest registrado (opcional)
  * @returns Mensaje formateado para WhatsApp
  */
-export const generateWhatsAppMessage = (formData: FormData): string => {
+export const generateWhatsAppMessage = (formData: FormData, guestId?: string | null): string => {
   console.log('📝 [MESSAGE] Generando mensaje de WhatsApp...');
+  console.log('🆔 [MESSAGE] Guest ID recibido:', guestId);
   console.log('📋 [MESSAGE] Datos recibidos:', {
     guestName: formData.guestName,
     personalMessage: formData.personalMessage,
     personalMessageLength: formData.personalMessage?.length,
     numberOfGuests: formData.numberOfGuests,
-    guestRelation: formData.guestRelation
+    guestRelation: formData.guestRelation,
+    hasGuestId: !!guestId
   });
 
   const guestText = parseInt(formData.numberOfGuests) === 1 ? 'persona' : 'personas';
@@ -65,11 +68,14 @@ export const generateWhatsAppMessage = (formData: FormData): string => {
     minute: '2-digit' 
   });
 
+  // Construir URL personalizada
+  const personalizedUrl = buildPersonalizedUrl(EVENT_INFO.invitationUrl, guestId);
+
   const message = `👑 ¡Hola ${formData.guestName}! 👑
 
 ${formData.personalMessage}
 
-Tienes una invitación especial a la Quinceañera de:
+Tienes una invitación especial a ${EVENT_INFO.partyTitle} de:
 ✨ ${EVENT_INFO.quinceaneraName} ✨
 
 📅 Fecha: ${EVENT_INFO.date}
@@ -78,7 +84,7 @@ Tienes una invitación especial a la Quinceañera de:
 👥 Número de invitados: ${formData.numberOfGuests} ${guestText}
 
 Ver tu invitación mágica aquí:
-👉 ${EVENT_INFO.invitationUrl}
+👉 ${personalizedUrl}
 
 💜 ¡Espero que celebres con nosotros este día tan especial!
 
@@ -88,10 +94,13 @@ ${EVENT_INFO.quinceaneraName} 🎉
 📤 Enviado: ${timestamp}`;
 
   console.log('📝 [MESSAGE] Mensaje generado (primeros 200 chars):', message.substring(0, 200) + '...');
+  console.log('🔗 [MESSAGE] URL en mensaje:', personalizedUrl);
   console.log('📊 [MESSAGE] Estadísticas del mensaje:', {
     messageLength: message.length,
     includesPersonalMessage: message.includes(formData.personalMessage),
     includesGuestName: message.includes(formData.guestName),
+    urlUsed: personalizedUrl === EVENT_INFO.invitationUrl ? 'BASE' : 'PERSONALIZADA',
+    personalizedUrl: personalizedUrl,
     personalMessageStart: message.indexOf(formData.personalMessage),
     personalMessageEnd: message.indexOf(formData.personalMessage) + formData.personalMessage.length,
     includesTimestamp: message.includes(timestamp),
@@ -238,7 +247,7 @@ export const sendWhatsAppInvitation = (formData: FormData): void => {
     return;
   }
   
-  const message = generateWhatsAppMessage(formData);
+  const message = generateWhatsAppMessage(formData, null); // Sin guest ID para envío simple
   const cleanNumber = formData.whatsappNumber.replace(/\D/g, "");
   const mexicanNumber = `52${cleanNumber}`;
   const whatsappURL = `https://wa.me/${mexicanNumber}?text=${encodeURIComponent(message)}`;
@@ -257,7 +266,7 @@ export const generateFileName = (guestName: string): string => {
     .toLowerCase()
     .replace(/[^a-z0-9_]/g, '');
   
-  return `invitacion_aurora_${cleanName}.png`;
+  return `invitacion_${cleanName}.png`;
 };
 
 /**
@@ -342,9 +351,9 @@ export const validatePersonalMessage = (message: string): ValidationResult => {
 /**
  * Crea o actualiza un invitado en la base de datos al enviar invitación
  * @param formData - Datos del formulario de invitación
- * @returns Promise<boolean> - true si fue exitoso
+ * @returns Promise<string | null> - ID del guest creado o null si falló
  */
-export const createOrUpdateGuestFromInvitation = async (formData: FormData): Promise<boolean> => {
+export const createOrUpdateGuestFromInvitation = async (formData: FormData): Promise<string | null> => {
   console.log('🗄️ [BD] Iniciando registro de invitado en base de datos...');
   
   try {
@@ -441,7 +450,8 @@ export const createOrUpdateGuestFromInvitation = async (formData: FormData): Pro
 
     if (result.success) {
       console.log('✅ [BD] Invitado registrado automáticamente:', result.data.name);
-      return true;
+      console.log('🆔 [BD] ID del guest creado:', result.data._id);
+      return result.data._id;
     } else {
       console.error('❌ [BD] Error al registrar invitado sin response error:', result.error);
       
@@ -507,18 +517,21 @@ export const sendWhatsAppInvitationWithRegistration = async (formData: FormData)
   try {
     // 1. Registrar invitado en la base de datos (obligatorio ahora)
     console.log('📤 [MAIN] Intentando registrar invitado en BD...');
-    const dbResult = await createOrUpdateGuestFromInvitation(formData);
+    const guestId = await createOrUpdateGuestFromInvitation(formData);
     
-    if (dbResult) {
-      console.log('✅ [MAIN] Invitado registrado en BD exitosamente');
+    if (guestId) {
+      console.log('✅ [MAIN] Invitado registrado en BD exitosamente con ID:', guestId);
+    } else {
+      console.warn('⚠️ [MAIN] Registro en BD fue exitoso pero no se obtuvo ID');
     }
     
     // Si llegamos aquí, el registro fue exitoso, continuar con WhatsApp
     console.log('📱 [MAIN] Procediendo con envío de WhatsApp...');
     
-    // 2. Generar mensaje y enviar por WhatsApp
-    console.log('📱 [WHATSAPP] Generando mensaje y URL de WhatsApp...');
-    const message = generateWhatsAppMessage(formData);
+    // 2. Generar mensaje y enviar por WhatsApp con guest ID
+    console.log('📱 [WHATSAPP] Generando mensaje con ID personalizado...');
+    const message = generateWhatsAppMessage(formData, guestId);
+    console.log('📝 [MAIN] Mensaje generado con guest ID:', guestId ? 'SÍ' : 'NO');
     const cleanNumber = formData.whatsappNumber.replace(/\D/g, "");
     const mexicanNumber = `521${cleanNumber}`; // Corregido: usar 521 para WhatsApp
     const encodedMessage = encodeURIComponent(message);
@@ -550,6 +563,7 @@ export const sendWhatsAppInvitationWithRegistration = async (formData: FormData)
       console.warn('⚠️ [WHATSAPP] URL muy larga, podría ser truncada:', whatsappURL.length + ' caracteres');
       
       // Crear versión más corta del mensaje (priorizando el mensaje personal)
+      const shortPersonalizedUrl = buildPersonalizedUrl(EVENT_INFO.invitationUrl, guestId);
       const shortMessage = `👑 ${formData.guestName} 👑
 
 ${formData.personalMessage}
@@ -559,7 +573,7 @@ ${formData.personalMessage}
 📍 ${EVENT_INFO.venue}
 👥 ${formData.numberOfGuests} ${parseInt(formData.numberOfGuests) === 1 ? 'persona' : 'personas'}
 
-👉 Ver invitación: ${EVENT_INFO.invitationUrl}
+👉 Ver invitación: ${shortPersonalizedUrl}
 
 Con cariño 💜`;
 
@@ -570,7 +584,8 @@ Con cariño 💜`;
         shortMessageLength: shortMessage.length,
         shortEncodedLength: shortEncodedMessage.length,
         shortUrlLength: shortWhatsappURL.length,
-        includesPersonalMessage: shortMessage.includes(formData.personalMessage)
+        includesPersonalMessage: shortMessage.includes(formData.personalMessage),
+        shortPersonalizedUrl: shortPersonalizedUrl
       });
       
       console.log('✨ [WHATSAPP] Mensaje corto generado:', shortMessage);
@@ -624,4 +639,49 @@ Con cariño 💜`;
     
     return false;
   }
+};
+
+/**
+ * Construye URL personalizada con guest ID como query param
+ * @param baseUrl - URL base del evento
+ * @param guestId - ID del guest registrado (opcional)
+ * @returns URL personalizada o URL base si no hay guestId
+ */
+export const buildPersonalizedUrl = (baseUrl: string, guestId?: string | null): string => {
+  console.log('🔗 [URL] Iniciando construcción de URL personalizada...', {
+    baseUrl,
+    hasGuestId: !!guestId,
+    guestId: guestId ? guestId.substring(0, 8) + '...' : 'NONE'
+  });
+
+  if (!guestId || !guestId.trim()) {
+    console.log('🔗 [URL] Sin guest ID, usando URL base');
+    return baseUrl;
+  }
+  
+  // Validar que el guestId parece ser un ObjectId de MongoDB (24 caracteres hexadecimales)
+  const objectIdPattern = /^[0-9a-fA-F]{24}$/;
+  if (!objectIdPattern.test(guestId.trim())) {
+    console.warn('⚠️ [URL] Guest ID no parece válido (no es ObjectId), usando URL base:', {
+      guestId,
+      length: guestId.length,
+      pattern: 'Expected 24 hex chars'
+    });
+    return baseUrl;
+  }
+  
+  // Construir URL con query param
+  const cleanGuestId = guestId.trim();
+  const separator = baseUrl.includes('?') ? '&' : '?';
+  const personalizedUrl = `${baseUrl}${separator}guest=${cleanGuestId}`;
+  
+  console.log('✅ [URL] URL personalizada construida exitosamente:', {
+    baseUrl,
+    guestId: cleanGuestId,
+    personalizedUrl,
+    urlLength: personalizedUrl.length,
+    queryParam: `guest=${cleanGuestId}`
+  });
+  
+  return personalizedUrl;
 };
