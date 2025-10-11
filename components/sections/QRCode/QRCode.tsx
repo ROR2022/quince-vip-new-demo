@@ -208,7 +208,7 @@ const QRCode = () => {
         </div>
 
 <div
-//style={{ display:'none'}}
+style={{ display:'none'}}
 >
         {/* Sección de descarga de QR */}
         <div className="mb-8">
