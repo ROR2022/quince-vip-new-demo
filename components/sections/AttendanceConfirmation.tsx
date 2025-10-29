@@ -26,7 +26,8 @@ const AttendanceConfirmation = () => {
   const [showSuccess, setShowSuccess] = useState(false);
   const [showPopupModal, setShowPopupModal] = useState(false);
 
-  const { attendance } = quinceMainData;
+  const { attendance, event } = quinceMainData;
+  const parents = event.parents;
 
   // Número de WhatsApp de destino
   const whatsappNumber = attendance.whatsappNumber;
@@ -74,7 +75,7 @@ const AttendanceConfirmation = () => {
     }
   };
 
-  // Función para detectar dispositivo y navegador
+  // Función para detectar dispositivo simplificada
   const getDeviceAndBrowserInfo = () => {
     const userAgent = navigator.userAgent;
     const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(userAgent);
@@ -86,135 +87,38 @@ const AttendanceConfirmation = () => {
       isIOS,
       isAndroid,
       userAgent,
-      isChromeMobile: isMobile && userAgent.includes('Chrome'),
-      isFirefoxMobile: isMobile && userAgent.includes('Firefox'),
-      isSafariMobile: isIOS && userAgent.includes('Safari'),
     };
   };
 
-  // Función para obtener instrucciones específicas por navegador y dispositivo
+  // Función para obtener instrucciones simplificadas
   const getBrowserInstructions = () => {
     const deviceInfo = getDeviceAndBrowserInfo();
     
-    // Instrucciones para dispositivos móviles
+    // Para móviles: siempre mostrar opción de copiar (más simple)
     if (deviceInfo.isMobile) {
-      if (deviceInfo.isIOS) {
-        return {
-          title: "📱 iPhone/iPad",
-          steps: [
-            "1. Ve a Configuración de tu iPhone",
-            "2. Busca y toca 'Safari'", 
-            "3. Desactiva 'Bloquear ventanas emergentes'",
-            "4. Regresa aquí y confirma de nuevo"
-          ],
-          showAlternative: true
-        };
-      }
-      
-      if (deviceInfo.isAndroid) {
-        return {
-          title: "📱 Android",
-          steps: [
-            "1. Toca los 3 puntos ⋮ (esquina superior)",
-            "2. Configuración → Configuración de sitios",
-            "3. 'Ventanas emergentes' → Permitir",
-            "4. Regresa y confirma de nuevo"
-          ],
-          showAlternative: true
-        };
-      }
-      
-      // Móvil genérico
       return {
-        title: "📱 Teléfono móvil",
-        steps: [
-          "1. Busca el menú de configuración del navegador",
-          "2. Encuentra 'Pop-ups' o 'Ventanas emergentes'",
-          "3. Permítelos para este sitio",
-          "4. Regresa e intenta de nuevo"
-        ],
-        showAlternative: true
+        title: "📱 Dispositivo Móvil",
+        message: "¡No te preocupes! Te ayudamos a enviar tu confirmación:",
+        showCopyOption: true
       };
     }
     
-    // Instrucciones para escritorio (mantenemos las originales)
-    if (deviceInfo.userAgent.includes('Chrome')) {
-      return {
-        title: "🖥️ Chrome",
-        steps: [
-          "1. Busca el ícono 🚫 en la barra de direcciones",
-          "2. Haz clic en él y selecciona 'Permitir pop-ups'"
-        ],
-        showAlternative: false
-      };
-    }
-    
-    if (deviceInfo.userAgent.includes('Firefox')) {
-      return {
-        title: "🖥️ Firefox", 
-        steps: [
-          "1. Busca el escudo 🛡️ junto a la dirección",
-          "2. Clic → Desactivar 'Bloquear ventanas emergentes'"
-        ],
-        showAlternative: false
-      };
-    }
-    
-    if (deviceInfo.userAgent.includes('Safari')) {
-      return {
-        title: "🖥️ Safari",
-        steps: [
-          "1. Safari → Preferencias → Sitios web",
-          "2. Ventanas emergentes → Permitir para este sitio"
-        ],
-        showAlternative: false
-      };
-    }
-    
-    if (deviceInfo.userAgent.includes('Edge')) {
-      return {
-        title: "🖥️ Edge",
-        steps: [
-          "1. Busca el ícono 🚫 en la barra de direcciones",
-          "2. Clic → 'Permitir ventanas emergentes'"
-        ],
-        showAlternative: false
-      };
-    }
-    
-    // Fallback genérico
+    // Para desktop: instrucción simple
     return {
-      title: "🌐 Navegador",
-      steps: [
-        "Busca el ícono de pop-ups bloqueados en tu navegador",
-        "y permítelos para este sitio"
-      ],
-      showAlternative: deviceInfo.isMobile
+      title: "🖥️ Computadora",
+      message: "Para abrir WhatsApp automáticamente, permite las ventanas emergentes en tu navegador.",
+      showCopyOption: true
     };
   };
 
-  // Función para copiar mensaje al portapapeles
+  // Función para copiar mensaje al portapapeles (simplificada)
   const copyMessageToClipboard = async () => {
     if (!formData.nombre.trim()) {
       alert("Por favor ingresa tu nombre primero");
       return;
     }
 
-    // Construir el mensaje igual que en processConfirmation
-    const confirmacionTexto = formData.confirmacion === "si" ? "✅ ¡Confirmo mi asistencia!" : "❌ No podré asistir";
-    const invitadosTexto = formData.numeroInvitados === 1 ? "1 persona" : `${formData.numeroInvitados} personas`;
-
-    const mensaje = `🎉 *CONFIRMACIÓN DE ASISTENCIA* 🎉
-
-👤 *Nombre:* ${formData.nombre}
-${formData.telefono ? `📱 *Teléfono:* ${formData.telefono}` : ""}
-
-${confirmacionTexto}
-👥 *Número de invitados:* ${invitadosTexto}
-
-${formData.mensaje ? `💌 *Mensaje especial:*\n${formData.mensaje}` : ""}
-
-¡Gracias por responder! 💖✨`;
+    const mensaje = buildWhatsAppMessage();
 
     try {
       await navigator.clipboard.writeText(mensaje);
@@ -222,12 +126,14 @@ ${formData.mensaje ? `💌 *Mensaje especial:*\n${formData.mensaje}` : ""}
       setShowPopupModal(false);
       
       // Procesar confirmación automática en backend
-      processConfirmation();
+      await processBackendConfirmation();
+      handleSuccessState();
     } catch (error) {
       // Fallback si no funciona clipboard API
       prompt("Copia este mensaje y envíalo por WhatsApp:", mensaje);
       setShowPopupModal(false);
-      processConfirmation();
+      await processBackendConfirmation();
+      handleSuccessState();
     }
   };
 
@@ -246,18 +152,22 @@ ${formData.mensaje ? `💌 *Mensaje especial:*\n${formData.mensaje}` : ""}
   const handleConfirmAttendance = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Verificar pop-ups bloqueados ANTES de procesar
-    if (checkPopupBlocked()) {
-      setShowPopupModal(true);
-      return;
+    // Para móviles: intentar primero el intent nativo de WhatsApp
+    const deviceInfo = getDeviceAndBrowserInfo();
+    if (deviceInfo.isMobile) {
+      await processConfirmationWithNativeIntent();
+    } else {
+      // Para desktop: verificar pop-ups bloqueados
+      if (checkPopupBlocked()) {
+        setShowPopupModal(true);
+        return;
+      }
+      await processConfirmation();
     }
-
-    // Continuar con el procesamiento normal
-    await processConfirmation();
   };
 
-  const processConfirmation = async () => {
-    // Validación simple
+  // Nueva función optimizada para móviles con intent nativo
+  const processConfirmationWithNativeIntent = async () => {
     if (!formData.nombre.trim()) {
       alert("Por favor ingresa tu nombre");
       return;
@@ -265,18 +175,48 @@ ${formData.mensaje ? `💌 *Mensaje especial:*\n${formData.mensaje}` : ""}
 
     setIsSubmitting(true);
 
-    // Construir el mensaje de WhatsApp
-    const confirmacionTexto =
-      formData.confirmacion === "si"
-        ? "✅ ¡Confirmo mi asistencia!"
-        : "❌ No podré asistir";
+    // Construir mensaje (igual que antes)
+    const mensaje = buildWhatsAppMessage();
+    
+    // Procesar confirmación en backend primero
+    await processBackendConfirmation();
 
-    const invitadosTexto =
-      formData.numeroInvitados === 1
-        ? "1 persona"
-        : `${formData.numeroInvitados} personas`;
+    // Intent nativo para móviles (funciona sin pop-ups)
+    const mensajeCodificado = encodeURIComponent(mensaje);
+    const whatsappIntent = `whatsapp://send?phone=${whatsappNumber}&text=${mensajeCodificado}`;
+    const whatsappWeb = `https://wa.me/${whatsappNumber}?text=${mensajeCodificado}`;
 
-    const mensaje = `🎉 *CONFIRMACIÓN DE ASISTENCIA* 🎉
+    console.log("📱 Intentando abrir WhatsApp nativo...");
+
+    try {
+      // Intentar intent nativo primero
+      window.location.href = whatsappIntent;
+      
+      // Fallback a WhatsApp Web después de 2 segundos si no se abre la app
+      setTimeout(() => {
+        window.open(whatsappWeb, '_blank');
+      }, 2000);
+
+      handleSuccessState();
+    } catch (error) {
+      console.log("⚠️ Intent nativo falló, usando fallback...");
+      // Fallback a copiar mensaje
+      setShowPopupModal(true);
+      setIsSubmitting(false);
+    }
+  };
+
+  // Función helper para construir mensaje
+  const buildWhatsAppMessage = () => {
+    const confirmacionTexto = formData.confirmacion === "si" 
+      ? "✅ ¡Confirmo mi asistencia!" 
+      : "❌ No podré asistir";
+
+    const invitadosTexto = formData.numeroInvitados === 1 
+      ? "1 persona" 
+      : `${formData.numeroInvitados} personas`;
+
+    return `🎉 *CONFIRMACIÓN DE ASISTENCIA* 🎉
 
 👤 *Nombre:* ${formData.nombre}
 ${formData.telefono ? `📱 *Teléfono:* ${formData.telefono}` : ""}
@@ -287,17 +227,11 @@ ${confirmacionTexto}
 ${formData.mensaje ? `💌 *Mensaje especial:*\n${formData.mensaje}` : ""}
 
 ¡Gracias por responder! 💖✨`;
+  };
 
-    console.log("📝 Mensaje WhatsApp construido:", mensaje);
-
-    // Codificar el mensaje para URL
-    const mensajeCodificado = encodeURIComponent(mensaje);
-
-    // Crear URL de WhatsApp
-    const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${mensajeCodificado}`;
-
+  // Función helper para procesar backend
+  const processBackendConfirmation = async () => {
     try {
-      // 🎯 NUEVA FUNCIONALIDAD: Llamar al endpoint de confirmación automática
       const confirmationData = {
         name: formData.nombre.trim(),
         numberOfGuests: formData.numeroInvitados,
@@ -310,118 +244,76 @@ ${formData.mensaje ? `💌 *Mensaje especial:*\n${formData.mensaje}` : ""}
 
       const response = await fetch("/api/guests/confirm", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(confirmationData),
       });
 
       const result = await response.json();
 
       if (result.success) {
-        // Log transparente para debugging (como especificado)
         console.log("🎯 Confirmación procesada exitosamente:", {
           action: result.action,
           guest: result.guest.name,
-          similarity: result.matchInfo?.similarity,
-          matchType: result.matchInfo?.matchType,
           willAttend: confirmationData.willAttend,
           numberOfGuests: confirmationData.numberOfGuests,
         });
-
-        if (result.action === "updated") {
-          const matchMethod =
-            result.matchInfo?.matchMethod === "phone" ? "teléfono" : "nombre";
-          const conflictInfo = result.matchInfo?.hasConflict
-            ? " (⚠️ números diferentes)"
-            : "";
-          console.log(
-            `✅ Invitado actualizado por ${matchMethod}: "${
-              result.guest.name
-            }" (${result.matchInfo?.similarity?.toFixed(
-              1
-            )}% similitud)${conflictInfo}`
-          );
-
-          if (result.matchInfo?.hasConflict) {
-            console.log(
-              `⚠️ Se detectó un conflicto de teléfono - verificar manualmente`
-            );
-          }
-        } else if (result.action === "created") {
-          console.log(`🆕 Nuevo invitado creado: "${result.guest.name}"`);
-          if (result.matchInfo?.multipleMatches) {
-            console.log(
-              `⚠️ Búsqueda ambigua: ${result.matchInfo.matchesCount} coincidencias similares encontradas`
-            );
-          }
-        }
-      } else {
-        console.error("❌ Error en confirmación automática:", result.message);
       }
     } catch (error) {
       console.error("❌ Error procesando confirmación automática:", error);
-      // No mostrar error al usuario - mantener transparencia como especificado
     }
-
-    // Simular delay de envío y abrir WhatsApp (funcionalidad original)
-    setTimeout(() => {
-      console.log("📱 Abriendo WhatsApp...", whatsappUrl);
-
-      // Abrir WhatsApp
-      const whatsappWindow = window.open(whatsappUrl, "_blank");
-
-      if (whatsappWindow) {
-        console.log("✅ WhatsApp abierto exitosamente");
-      } else {
-        console.error(
-          "❌ No se pudo abrir WhatsApp - posible bloqueador de pop-ups"
-        );
-
-        // Mostrar el mensaje con opción de copiar
-        const confirmarCopia = confirm(
-          "¡Tu confirmación fue guardada exitosamente! 🎉\n\n" +
-            "No se pudo abrir WhatsApp automáticamente (bloqueador de pop-ups).\n\n" +
-            "¿Quieres copiar el mensaje para enviarlo manualmente?"
-        );
-
-        if (confirmarCopia) {
-          // Copiar mensaje al portapapeles
-          navigator.clipboard
-            .writeText(mensaje)
-            .then(() => {
-              alert(
-                "✅ Mensaje copiado al portapapeles!\n\n" +
-                  "Ahora abre WhatsApp manualmente y envía el mensaje a:\n" +
-                  `+${whatsappNumber}`
-              );
-            })
-            .catch(() => {
-              // Fallback si no se puede copiar automáticamente
-              prompt("Copia este mensaje y envíalo por WhatsApp:", mensaje);
-            });
-        }
-      }
-
-      // Mostrar mensaje de éxito
-      setShowSuccess(true);
-      setIsSubmitting(false);
-
-      // Limpiar formulario después de 3 segundos
-      setTimeout(() => {
-        setFormData({
-          nombre: "",
-          telefono: "",
-          numeroInvitados: 1,
-          confirmacion: "si",
-          mensaje: "",
-        });
-        setShowSuccess(false);
-      }, 3000);
-    }, 1500);
   };
 
-  // Componente Modal para Pop-up Blocker
+  // Función helper para estado de éxito
+  const handleSuccessState = () => {
+    setShowSuccess(true);
+    setIsSubmitting(false);
+
+    setTimeout(() => {
+      setFormData({
+        nombre: "",
+        telefono: "",
+        numeroInvitados: 1,
+        confirmacion: "si",
+        mensaje: "",
+      });
+      setShowSuccess(false);
+    }, 3000);
+  };
+
+  const processConfirmation = async () => {
+    // Validación simple
+    if (!formData.nombre.trim()) {
+      alert("Por favor ingresa tu nombre");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    const mensaje = buildWhatsAppMessage();
+    await processBackendConfirmation();
+
+    // Crear URL de WhatsApp para desktop
+    const mensajeCodificado = encodeURIComponent(mensaje);
+    const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${mensajeCodificado}`;
+
+    console.log("📱 Abriendo WhatsApp...", whatsappUrl);
+
+    // Abrir WhatsApp (sin delay innecesario)
+    const whatsappWindow = window.open(whatsappUrl, "_blank");
+
+    if (whatsappWindow) {
+      console.log("✅ WhatsApp abierto exitosamente");
+      handleSuccessState();
+    } else {
+      console.error("❌ No se pudo abrir WhatsApp - posible bloqueador de pop-ups");
+      
+      // Mostrar modal simplificado para copiar
+      setShowPopupModal(true);
+      setIsSubmitting(false);
+    }
+  };
+
+  // Componente Modal simplificado para Pop-up Blocker
   const PopupBlockerModal = () => {
     const instructions = getBrowserInstructions();
     const deviceInfo = getDeviceAndBrowserInfo();
@@ -436,111 +328,70 @@ ${formData.mensaje ? `💌 *Mensaje especial:*\n${formData.mensaje}` : ""}
           }}
         >
           {/* Ícono explicativo */}
-          <div className="text-5xl mb-4">🚫➡️📱</div>
+          <div className="text-5xl mb-4">💌</div>
           
           <h3 
             className="text-xl font-bold mb-3"
             style={{ color: "var(--color-aurora-lavanda)" }}
           >
-            Pop-ups Bloqueados
+            {instructions.title}
           </h3>
           
           <p 
-            className="text-base mb-4 leading-relaxed"
+            className="text-base mb-6 leading-relaxed"
             style={{ color: "var(--color-aurora-rosa)" }}
           >
-            Para abrir WhatsApp automáticamente:
+            {instructions.message}
           </p>
           
-          {/* Instrucciones específicas */}
-          <div 
-            className="p-4 rounded-2xl mb-4 text-left border"
-            style={{
-              backgroundColor: "rgba(255, 242, 204, 0.3)",
-              borderColor: "rgba(255, 179, 217, 0.3)",
-              color: "var(--color-aurora-lavanda)"
-            }}
-          >
-            <h4 className="font-bold mb-2 text-center">{instructions.title}</h4>
-            <div className="text-sm leading-relaxed">
-              {instructions.steps.map((step, index) => (
-                <div key={index} className="mb-1">{step}</div>
-              ))}
-            </div>
-          </div>
-
-          {/* Alternativa para móviles */}
-          {instructions.showAlternative && (
-            <div 
-              className="p-3 rounded-xl mb-4 text-center border-2 border-dashed"
+          {/* Botón principal: Copiar mensaje */}
+          <div className="mb-4">
+            <button
+              onClick={copyMessageToClipboard}
+              className="w-full px-6 py-4 rounded-2xl font-medium transition-all duration-300 hover:opacity-90 shadow-lg text-lg"
               style={{
-                backgroundColor: "rgba(255, 179, 217, 0.1)",
-                borderColor: "var(--color-aurora-rosa)"
+                background: "linear-gradient(135deg, #10B981, #059669)",
+                color: "white"
               }}
             >
-              <p 
-                className="text-sm font-medium mb-3"
-                style={{ color: "var(--color-aurora-rosa)" }}
-              >
-                ¿Te parece complicado? 🤔
-              </p>
-              <button
-                onClick={copyMessageToClipboard}
-                className="w-full px-4 py-3 rounded-2xl font-medium transition-all duration-3000 hover:opacity-90 shadow-lg mb-2"
+              📋 Copiar mensaje y abrir WhatsApp
+            </button>
+            <p className="text-sm mt-2 opacity-75" style={{ color: "var(--color-aurora-lavanda)" }}>
+              📱 WhatsApp: +52 1 871 124 9363
+            </p>
+          </div>
+          
+          {/* Botón secundario para desktop: Intentar de nuevo */}
+          {!deviceInfo.isMobile && (
+            <div className="mb-4">
+              <button 
+                onClick={() => {
+                  setShowPopupModal(false);
+                  processConfirmation();
+                }}
+                className="w-full px-6 py-3 rounded-2xl font-medium transition-all duration-300 hover:opacity-90 shadow-lg border-2"
                 style={{
-                  background: "linear-gradient(135deg, #10B981, #059669)",
-                  color: "white"
+                  background: "linear-gradient(135deg, var(--color-aurora-rosa), var(--color-aurora-lavanda))",
+                  color: "white",
+                  borderColor: "rgba(255, 179, 217, 0.3)"
                 }}
               >
-                📋 Copiar mensaje y enviar manualmente
+                🔄 Ya permití pop-ups, intentar de nuevo
               </button>
-              <p className="text-xs opacity-75" style={{ color: "var(--color-aurora-lavanda)" }}>
-                📱 WhatsApp: +52 1 871 124 9363
-              </p>
             </div>
           )}
           
-          {/* Botones principales */}
-          <div className="flex gap-3 flex-col sm:flex-row">
-            <button 
-              onClick={() => setShowPopupModal(false)}
-              className="flex-1 px-6 py-3 rounded-2xl font-medium transition-all duration-3000 hover:opacity-80"
-              style={{
-                backgroundColor: "rgba(156, 163, 175, 0.8)",
-                color: "white"
-              }}
-            >
-              Cancelar
-            </button>
-            <button 
-              onClick={() => {
-                setShowPopupModal(false);
-                // Continuar con el proceso normal después de que el usuario permita pop-ups
-                processConfirmation();
-              }}
-              className="flex-1 px-6 py-3 rounded-2xl font-medium transition-all duration-3000 hover:opacity-90 shadow-lg"
-              style={{
-                background: "linear-gradient(135deg, var(--color-aurora-rosa), var(--color-aurora-lavanda))",
-                color: "white"
-              }}
-            >
-              ✅ Ya permití, continuar
-            </button>
-          </div>
-
-          {/* Solo para desktop - opción alternativa al final */}
-          {!deviceInfo.isMobile && (
-            <div className="mt-4 pt-3 border-t border-gray-200">
-              <p className="text-xs text-gray-500 mb-2">¿No funciona?</p>
-              <button
-                onClick={copyMessageToClipboard}
-                className="text-sm underline hover:no-underline transition-all"
-                style={{ color: "var(--color-aurora-lavanda)" }}
-              >
-                Copiar mensaje manualmente
-              </button>
-            </div>
-          )}
+          {/* Botón cancelar */}
+          <button 
+            onClick={() => setShowPopupModal(false)}
+            className="w-full px-6 py-2 rounded-2xl font-medium transition-all duration-300 hover:opacity-80 text-sm"
+            style={{
+              backgroundColor: "rgba(156, 163, 175, 0.6)",
+              color: "white"
+            }}
+          >
+            Cancelar
+          </button>
         </div>
       </div>
     );
@@ -550,16 +401,16 @@ ${formData.mensaje ? `💌 *Mensaje especial:*\n${formData.mensaje}` : ""}
     <section
       ref={sectionRef}
       style={{
-        /* background: "url('/images/fondoAzul2.jpg')",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundRepeat: "no-repeat", */
-        backgroundColor: "#fff",
+        backgroundImage: `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.5)), url('${parents.backgroundImage}')`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+        position: 'relative',
       }}
       className="relative py-20 px-4"
     >
 
-      <BackgroundCarrousel images={attendance.images} />
+      {/*<BackgroundCarrousel images={attendance.images} />*/}
 
       
 
